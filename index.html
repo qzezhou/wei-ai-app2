@@ -1,275 +1,552 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#0b0e1a" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>喂！AI</title>
-<link rel="manifest" href="manifest.webmanifest" />
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
-<link rel="stylesheet" href="css/style.css?v=6" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0b16">
+<title>幸运转盘 · 抽签</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:#eef0ff;
+    background:
+      radial-gradient(1200px 800px at 12% -10%, rgba(124,108,255,.30), transparent 60%),
+      radial-gradient(900px 700px at 110% 10%, rgba(255,95,158,.16), transparent 55%),
+      #0a0b16;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:1180px;margin:0 auto;padding:36px 22px 56px}
+  header{text-align:center;margin-bottom:26px}
+  h1{
+    margin:0 0 8px;
+    font-size:clamp(24px,3.4vw,34px);
+    letter-spacing:.08em;
+    background:linear-gradient(92deg,#fff 5%,#bdb4ff 50%,#ffa9c9 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{margin:0;color:#9aa0c0;font-size:14px;letter-spacing:.02em}
+
+  main{
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);
+    gap:26px;
+    align-items:start;
+  }
+  .panel{
+    background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:24px;
+    padding:26px;
+    box-shadow:0 24px 60px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+
+  .wheel-panel{display:flex;flex-direction:column;align-items:center;gap:18px}
+  .wheel-wrap{
+    position:relative;
+    width:100%;
+    max-width:520px;
+    aspect-ratio:1;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  canvas{
+    display:block;width:100%;height:100%;border-radius:50%;
+    filter:drop-shadow(0 22px 44px rgba(0,0,0,.55));
+  }
+  .pointer{
+    position:absolute;top:-4px;left:50%;
+    transform:translateX(-50%);
+    width:0;height:0;
+    border-left:13px solid transparent;
+    border-right:13px solid transparent;
+    border-top:26px solid #ff4d6d;
+    filter:drop-shadow(0 6px 12px rgba(255,77,109,.55));
+    z-index:4;
+  }
+  .hub{
+    position:absolute;left:50%;top:50%;
+    transform:translate(-50%,-50%);
+    width:clamp(72px,23%,108px);
+    aspect-ratio:1;
+    border-radius:50%;
+    border:4px solid rgba(255,255,255,.92);
+    background:linear-gradient(150deg,#8b7bff,#ff5f9e);
+    color:#fff;
+    font-family:inherit;
+    font-size:clamp(13px,3.2vw,16px);
+    font-weight:700;
+    letter-spacing:.12em;
+    cursor:pointer;
+    z-index:3;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 14px 30px -8px rgba(124,108,255,.85), inset 0 2px 6px rgba(255,255,255,.4);
+    transition:transform .16s ease, box-shadow .16s ease, filter .16s ease;
+  }
+  .hub:hover:not(:disabled){transform:translate(-50%,-50%) scale(1.06)}
+  .hub:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+  .hub:disabled{cursor:default;filter:grayscale(.5) brightness(.8);box-shadow:none}
+  .hub.spinning{animation:hubPulse 1s ease-in-out infinite}
+  @keyframes hubPulse{50%{box-shadow:0 0 0 14px rgba(255,95,158,.10),0 14px 30px -8px rgba(124,108,255,.85)}}
+
+  .result{
+    min-height:66px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    text-align:center;
+    animation:none;
+  }
+  .result .hint{font-size:13px;color:#8f95b8;letter-spacing:.18em}
+  .result .value{
+    font-size:clamp(22px,3.6vw,30px);font-weight:700;letter-spacing:.04em;
+    background:linear-gradient(90deg,#fff,#c9c0ff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    word-break:break-all;
+  }
+  .result.pop{animation:pop .5s cubic-bezier(.2,1.35,.4,1)}
+  @keyframes pop{0%{transform:scale(.82);opacity:0}100%{transform:scale(1);opacity:1}}
+
+  .list-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .list-head h2{margin:0;font-size:16px;font-weight:600;letter-spacing:.08em;display:flex;align-items:center;gap:8px}
+  .count{
+    font-size:12px;font-weight:600;color:#b9b0ff;
+    background:rgba(124,108,255,.16);
+    border:1px solid rgba(124,108,255,.3);
+    border-radius:999px;padding:1px 9px;
+  }
+  .list{max-height:min(46vh,380px);overflow-y:auto;padding-right:4px;margin:0 -2px}
+  .list::-webkit-scrollbar{width:6px}
+  .list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+  .row{display:grid;grid-template-columns:10px 1fr 30px;align-items:center;gap:10px;margin-bottom:8px}
+  .dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 10px rgba(255,255,255,.25)}
+  .row input{
+    width:100%;
+    background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:10px;
+    padding:9px 12px;
+    color:#eef0ff;
+    font-family:inherit;
+    font-size:14px;
+    outline:none;
+    transition:border-color .15s, background .15s;
+  }
+  .row input::placeholder{color:#6f7596}
+  .row input:focus{border-color:rgba(140,124,255,.75);background:rgba(140,124,255,.12)}
+  .del{
+    width:30px;height:30px;border-radius:9px;
+    border:1px solid transparent;background:transparent;
+    color:#7c82a3;font-size:19px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:.15s;
+  }
+  .del:hover{color:#ff7b9c;background:rgba(255,95,158,.12);border-color:rgba(255,95,158,.25)}
+
+  .actions{display:flex;grid-column:1/-1;gap:10px;margin-top:14px}
+  button.ghost{
+    flex:1;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.1);
+    color:#cdd2f0;
+    border-radius:11px;
+    padding:9px 12px;
+    font-family:inherit;
+    font-size:13px;
+    cursor:pointer;
+    transition:.15s;
+  }
+  button.ghost:hover:not(:disabled){background:rgba(255,255,255,.13);color:#fff}
+  button.ghost:disabled{opacity:.4;cursor:default}
+  #addBtn{
+    background:rgba(124,108,255,.18);
+    border-color:rgba(124,108,255,.35);
+    color:#cfc9ff;
+    padding:7px 14px;
+    border-radius:10px;
+    font-weight:600;
+  }
+  #addBtn:hover:not(:disabled){background:rgba(124,108,255,.32);color:#fff}
+
+  .confetti{
+    position:fixed;width:8px;height:8px;border-radius:2px;
+    pointer-events:none;z-index:99;transform:translate(-50%,-50%);
+  }
+
+  @media (max-width:880px){
+    main{grid-template-columns:1fr}
+    .app{padding:24px 14px 40px}
+    .panel{padding:18px;border-radius:20px}
+    header{margin-bottom:20px}
+  }
+</style>
 </head>
 <body>
-<div id="app">
+<div class="app">
+  <header>
+    <h1>幸运转盘</h1>
+    <p class="sub">输入你的选项，交给运气决定</p>
+  </header>
 
-  <!-- ============ 首页 ============ -->
-  <section class="page" id="page-home">
-    <header class="home-top">
-      <div class="streak-chip" id="streak-chip">
-        <span class="flame">🔥</span>
-        <b id="streak-count">0</b>
-        <span class="streak-text">天连胜</span>
+  <main>
+    <section class="panel wheel-panel">
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheel"></canvas>
+        <button id="spinBtn" class="hub" aria-label="开始抽签">开始</button>
       </div>
-      <div class="freeze-chip" id="freeze-chip" title="补签卡">🧊 <b id="freeze-count">0</b></div>
-    </header>
+      <div id="result" class="result"><span class="hint">点击按钮，开始抽取</span></div>
+    </section>
 
-    <div class="robot-stage" id="robot-stage">
-      <!-- robot SVG 注入 -->
-    </div>
-
-    <div class="bubble" id="robot-bubble">
-      <span id="bubble-text">你好呀，投喂员！</span>
-    </div>
-
-    <h1 class="robot-name" id="robot-name">小铁 <span class="lv" id="robot-level">Lv.1</span></h1>
-
-    <div class="xp-wrap">
-      <div class="xp-bar"><div class="xp-fill" id="xp-fill"></div></div>
-      <div class="xp-label" id="xp-label">数据能量 0</div>
-    </div>
-
-    <div class="daily-ring-wrap">
-      <svg class="daily-ring" viewBox="0 0 120 120">
-        <circle class="ring-bg" cx="60" cy="60" r="52"/>
-        <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52"/>
-      </svg>
-      <div class="daily-ring-center">
-        <b id="daily-count">0</b><span>/10</span>
-        <small id="daily-hint">今日消化</small>
+    <section class="panel list-panel">
+      <div class="list-head">
+        <h2>选项 <span id="count" class="count">0</span></h2>
+        <button id="addBtn" class="ghost" type="button">+ 添加</button>
       </div>
-    </div>
-
-    <button class="btn-primary btn-feed-go" id="go-feed">🍜 去喂数据</button>
-    <div class="mood-wrap">
-      <span class="mood-label" id="mood-label">心情不错 🙂</span>
-      <div class="mood-bar"><div class="mood-fill" id="mood-fill"></div></div>
-    </div>
-    <div class="mini-btns">
-      <button class="btn-ghost mini-btn" id="btn-guess">🔢 猜数字</button>
-      <button class="btn-ghost mini-btn" id="btn-rps">✊ 石头剪刀布</button>
-      <button class="btn-ghost mini-btn" id="btn-achievements">🏆 成就</button>
-    </div>
-    <div class="dream-bubble" id="dream-text">我做了一个关于数据的梦…</div>
-    <div class="ticket-hint" id="ticket-hint" hidden>🎟️ 你有 <b id="ticket-count-home">0</b> 张抽卡券，去试试手气！</div>
-  </section>
-
-  <!-- ============ 信息流 ============ -->
-  <section class="page page-feed" id="page-feed" hidden>
-    <div class="feed-topbar">
-      <div class="feed-progress"><div id="feed-progress-fill"></div></div>
-      <span class="feed-count" id="feed-count">今日 0/10</span>
-      <button class="review-btn" id="review-btn">只刷错题</button>
-      <span class="review-count" id="review-count">错题 0</span>
-    </div>
-    <div class="feed-track" id="feed-track"><!-- slides 注入 --></div>
-  </section>
-
-  <!-- ============ 挑战 ============ -->
-  <section class="page page-challenge" id="page-challenge" hidden>
-    <h2 class="page-title">挑战模式</h2>
-    <div class="ch-cards">
-      <div class="ch-card" id="ch-timed-btn">
-        <div class="ch-icon">⚡</div>
-        <h3>限时挑战</h3>
-        <p>60 秒内尽可能多答题，冲最高分</p>
-        <small>最高分：<b id="ch-best">0</b></small>
+      <div id="list" class="list"></div>
+      <div class="actions">
+        <button id="shuffleBtn" class="ghost" type="button">打乱顺序</button>
+        <button id="resetBtn" class="ghost" type="button">恢复默认</button>
       </div>
-      <div class="ch-card" id="ch-daily-btn">
-        <div class="ch-icon">🎯</div>
-        <h3>每日谜题</h3>
-        <p>每天一道烧脑题，答对得 50 碎片</p>
-        <small id="ch-daily-status">今日未完成</small>
-      </div>
-      <div class="ch-card" id="ch-quiz-btn">
-        <div class="ch-icon">📝</div>
-        <h3>综合小考</h3>
-        <p>10 道综合题，全对得 50 能量</p>
-        <small>需消化 20 张卡 · 最佳 <b id="ch-best-quiz">0</b></small>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 图鉴 ============ -->
-  <section class="page page-dex" id="page-dex" hidden>
-    <h2 class="page-title">知识图鉴 <small id="dex-total"></small></h2>
-    <div id="dex-list"></div>
-  </section>
-
-  <!-- ============ 抽卡 ============ -->
-  <section class="page page-gacha" id="page-gacha" hidden>
-    <h2 class="page-title">装备扭蛋机</h2>
-    <div class="gacha-machine" id="gacha-machine">
-      <div class="gacha-orb"><span>🎰</span></div>
-      <div class="ticket-balance">🎟️ 抽卡券 × <b id="ticket-count">0</b></div>
-      <div class="shards-balance">✨ 碎片 × <b id="shard-count">0</b></div>
-      <button class="btn-primary" id="btn-draw">抽一次（1 张券）</button>
-      <p class="gacha-rates">概率 N 60% / R 25% / SR 12% / SSR 3%<br/>10 连保底 SR，50 连保底 SSR</p>
-    </div>
-
-    <h3 class="inv-title">机器人背包（点击穿戴）</h3>
-    <div class="inv-preview" id="inv-preview"></div>
-    <div id="inventory"></div>
-  </section>
-
-  <!-- ============ 底部导航 ============ -->
-  <nav class="tabbar">
-    <button class="tab active" data-tab="home"><span>🏠</span>首页</button>
-    <button class="tab" data-tab="feed"><span>🍜</span>投喂</button>
-    <button class="tab" data-tab="challenge"><span>⚔️</span>挑战</button>
-    <button class="tab" data-tab="dex"><span>📖</span>图鉴</button>
-    <button class="tab" data-tab="gacha"><span>🎁</span>扭蛋</button>
-  </nav>
+    </section>
+  </main>
 </div>
 
-<!-- ============ 首访引导 ============ -->
-<div class="overlay" id="onboarding" hidden>
-  <div class="sheet onb-sheet">
-    <div class="onb-logo">🤖</div>
-    <h2>欢迎来到《喂！AI》</h2>
-    <p class="onb-desc">这里的短视频，刷一张涨一点知识。<br/>答对题目，就是给你的小机器人喂数据，<br/>它会从铁疙瘩长成超级 AI。</p>
-    <label class="onb-label">先给你的机器人起个名字：</label>
-    <input type="text" id="onb-name" maxlength="6" placeholder="小铁" value="小铁" />
-    <ul class="onb-rules">
-      <li>📱 上下滑动刷知识卡，每 3~4 张答一道题</li>
-      <li>🔥 每天消化 10 张，连胜得抽卡券</li>
-      <li>🧊 每周送 1 张补签卡，断签也不怕</li>
-    </ul>
-    <button class="btn-primary" id="onb-start">开始投喂 🚀</button>
-  </div>
-</div>
+<script>
+(function(){
+  'use strict';
 
-<!-- ============ 断签补签 ============ -->
-<div class="overlay" id="freeze-modal" hidden>
-  <div class="sheet">
-    <h2>哎呀，断签了 🥶</h2>
-    <p>你已有 <b id="freeze-available">0</b> 张补签卡（每周自动发 1 张）。</p>
-    <p>使用 1 张可以保住 <b id="freeze-streak">0</b> 天连胜，不用则连胜从 0 重新开始。</p>
-    <div class="sheet-actions">
-      <button class="btn-ghost" id="freeze-decline">不用，重新开始</button>
-      <button class="btn-primary" id="freeze-use">🧊 使用补签卡</button>
-    </div>
-  </div>
-</div>
+  var DEFAULT_ITEMS = ['火锅','烧烤','日料','汉堡','麻辣烫','轻食沙拉'];
+  var STORAGE_KEY = 'lucky-wheel-items-v1';
+  var MAX_ITEMS = 16;
 
-<!-- ============ 通用奖励弹窗 ============ -->
-<div class="overlay" id="reward-modal" hidden>
-  <div class="sheet reward-sheet">
-    <div class="reward-emoji" id="reward-emoji">🎉</div>
-    <h2 id="reward-title">今日目标达成！</h2>
-    <p id="reward-text"></p>
-    <button class="btn-primary" id="reward-ok">太棒了</button>
-  </div>
-</div>
+  var wrap = document.querySelector('.wheel-wrap');
+  var canvas = document.getElementById('wheel');
+  var ctx = canvas.getContext('2d');
+  var hub = document.getElementById('spinBtn');
+  var listEl = document.getElementById('list');
+  var countEl = document.getElementById('count');
+  var resultEl = document.getElementById('result');
+  var addBtn = document.getElementById('addBtn');
+  var shuffleBtn = document.getElementById('shuffleBtn');
+  var resetBtn = document.getElementById('resetBtn');
 
-<!-- ============ 抽卡动画 ============ -->
-<div class="overlay gacha-overlay" id="gacha-overlay" hidden>
-  <div class="draw-stage">
-    <div class="light-door"></div>
-    <div class="draw-card" id="draw-card">
-      <div class="draw-rarity" id="draw-rarity">SSR</div>
-      <div class="draw-icon" id="draw-icon">👑</div>
-      <div class="draw-name" id="draw-name"></div>
-      <div class="draw-slot" id="draw-slot"></div>
-      <div class="draw-dup" id="draw-dup" hidden></div>
-      <button class="btn-primary" id="draw-ok" hidden>收下</button>
-    </div>
-  </div>
-</div>
+  var items = loadItems();
+  var rotation = 0;
+  var spinning = false;
+  var highlightIndex = -1;
+  var size = 480;
 
-<!-- ============ 图鉴卡片详情 ============ -->
-<div class="overlay" id="card-modal" hidden>
-  <div class="sheet card-detail">
-    <div class="detail-emoji" id="detail-emoji">🧠</div>
-    <h3 id="detail-title"></h3>
-    <p id="detail-body"></p>
-    <div class="detail-quiz" id="detail-quiz"></div>
-    <button class="btn-ghost" id="detail-close" onclick="document.getElementById('card-modal').hidden=true">合上</button>
-  </div>
-</div>
+  function loadItems(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        var arr = JSON.parse(raw);
+        if(Array.isArray(arr) && arr.length) return arr.slice(0, MAX_ITEMS);
+      }
+    }catch(e){}
+    return DEFAULT_ITEMS.slice();
+  }
 
-<!-- ============ 新手教程 ============ -->
-<div class="overlay" id="tutorial" hidden>
-  <div class="sheet tutorial-sheet">
-    <div class="tut-step" id="tut-step">1 / 5</div>
-    <div class="tut-icon" id="tut-icon">🤖</div>
-    <h2 id="tut-title">欢迎来到《喂！AI》</h2>
-    <p id="tut-body">这里没有无脑短视频，只有一口一个的 AI 知识。<br/>刷着刷着，你的小机器人就长大了。</p>
-    <div class="tut-dots" id="tut-dots"></div>
-    <div class="sheet-actions">
-      <button class="btn-ghost" id="tut-skip">跳过教程</button>
-      <button class="btn-primary" id="tut-next">下一步 →</button>
-    </div>
-  </div>
-</div>
+  function saveItems(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }catch(e){}
+  }
 
-<!-- ============ 挑战弹窗 ============ -->
-<div class="overlay" id="challenge-modal" hidden>
-  <div class="sheet challenge-sheet">
-    <div id="challenge-body"></div>
-  </div>
-</div>
+  function color(i, n){
+    var hue = (200 + i * 360 / n) % 360;
+    var light = i % 2 ? 46 : 56;
+    return 'hsl(' + hue + ', 68%, ' + light + '%)';
+  }
 
-<!-- ============ 猜数字 ============ -->
-<div class="overlay" id="mini-guess" hidden>
-  <div class="sheet">
-    <h2>🔢 猜数字</h2>
-    <p class="muted">猜一个 1~100 的数字，我会提示大小</p>
-    <input class="q-fill" id="gn-input" type="number" min="1" max="100" placeholder="输入数字" />
-    <button class="btn-primary" id="gn-submit">猜！</button>
-    <div id="gn-result" class="gn-result">我想好了一个 1~100 的数字</div>
-    <small>已猜 <b id="gn-tries">0</b> 次</small>
-    <button class="btn-ghost" onclick="document.getElementById('mini-guess').hidden=true">关闭</button>
-  </div>
-</div>
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
 
-<!-- ============ 石头剪刀布 ============ -->
-<div class="overlay" id="mini-rps" hidden>
-  <div class="sheet">
-    <h2>✊ 石头剪刀布</h2>
-    <div class="rps-btns">
-      <button class="rps-btn" data-rps="石头">✊ 石头</button>
-      <button class="rps-btn" data-rps="剪刀">✌️ 剪刀</button>
-      <button class="rps-btn" data-rps="布">🖐️ 布</button>
-    </div>
-    <div id="rps-result" class="gn-result">选一个出吧～</div>
-    <p class="muted">赢了 +10 心情，平局 +5</p>
-    <button class="btn-ghost" onclick="document.getElementById('mini-rps').hidden=true">关闭</button>
-  </div>
-</div>
+  /* ---------- 绘制 ---------- */
+  function resize(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    size = Math.max(200, wrap.clientWidth);
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
 
-<!-- ============ 成就墙 ============ -->
-<div class="overlay" id="ach-modal" hidden>
-  <div class="sheet ach-sheet">
-    <h2>🏆 成就墙</h2>
-    <div id="ach-list" class="ach-list"></div>
-    <button class="btn-ghost" onclick="document.getElementById('ach-modal').hidden=true">关闭</button>
-  </div>
-</div>
+  function draw(){
+    var n = items.length;
+    ctx.clearRect(0, 0, size, size);
+    var cx = size / 2, cy = size / 2;
+    var radius = size / 2 - 6;
 
-<!-- ============ 成就解锁弹窗 ============ -->
-<div class="ach-toast" id="ach-toast" hidden>
-  <span class="ach-toast-icon" id="ach-toast-icon">🏆</span>
-  <div>
-    <div class="ach-toast-title">成就解锁！</div>
-    <div class="ach-toast-name" id="ach-toast-name"></div>
-  </div>
-</div>
+    if(n === 0){
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.05)';
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.font = '600 16px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('还没有选项', cx, cy);
+      return;
+    }
 
-<!-- ============ 轻提示 ============ -->
-<div id="toast" class="toast" hidden></div>
+    var seg = Math.PI * 2 / n;
 
-<script type="module" src="js/main.js?v=6"></script>
+    for(var i = 0; i < n; i++){
+      var a0 = rotation - Math.PI / 2 + i * seg;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, a0, a0 + seg);
+      ctx.closePath();
+      ctx.fillStyle = color(i, n);
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,.10)';
+      ctx.stroke();
+    }
+
+    // 外圈
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.stroke();
+
+    // 中奖高亮
+    if(highlightIndex >= 0 && highlightIndex < n){
+      var h0 = rotation - Math.PI / 2 + highlightIndex * seg;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, h0, h0 + seg);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.stroke();
+    }
+
+    // 文字
+    var fs = Math.max(11, Math.min(22, Math.round(radius * 0.09)));
+    var maxW = radius - 78;
+    for(var j = 0; j < n; j++){
+      var mid = rotation - Math.PI / 2 + j * seg + seg / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(mid);
+      ctx.font = '600 ' + fs + 'px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = 'rgba(0,0,0,.35)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+
+      var label = (items[j] || '').trim() || '未命名';
+      if(ctx.measureText(label).width > maxW){
+        while(label.length > 1 && ctx.measureText(label + '…').width > maxW){
+          label = label.slice(0, -1);
+        }
+        label += '…';
+      }
+      ctx.fillText(label, radius - 24, 0);
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 列表 ---------- */
+  function renderList(){
+    listEl.innerHTML = '';
+    items.forEach(function(item, i){
+      var row = document.createElement('div');
+      row.className = 'row';
+
+      var dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = color(i, items.length);
+
+      var input = document.createElement('input');
+      input.value = item;
+      input.placeholder = '输入选项';
+      input.maxLength = 20;
+      input.addEventListener('input', function(){
+        items[i] = input.value;
+        saveItems();
+        draw();
+      });
+
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.type = 'button';
+      del.title = '删除';
+      del.textContent = '×';
+      del.addEventListener('click', function(){
+        if(spinning) return;
+        items.splice(i, 1);
+        if(highlightIndex >= items.length) highlightIndex = -1;
+        saveItems();
+        renderList();
+        updateState();
+        draw();
+      });
+
+      row.appendChild(dot);
+      row.appendChild(input);
+      row.appendChild(del);
+      listEl.appendChild(row);
+    });
+  }
+
+  function updateState(){
+    countEl.textContent = items.length;
+    addBtn.disabled = items.length >= MAX_ITEMS || spinning;
+    var canSpin = items.length >= 2 && !spinning;
+    hub.disabled = !canSpin;
+    if(items.length < 2 && !spinning){
+      resultEl.className = 'result';
+      resultEl.innerHTML = '<span class="hint">至少添加 2 个选项才能开始</span>';
+    }
+  }
+
+  /* ---------- 抽奖 ---------- */
+  function spin(){
+    if(spinning || items.length < 2) return;
+
+    spinning = true;
+    highlightIndex = -1;
+    hub.disabled = true;
+    hub.classList.add('spinning');
+    hub.textContent = '转动中';
+    addBtn.disabled = true;
+    resultEl.className = 'result';
+    resultEl.innerHTML = '<span class="hint">正在抽取…</span>';
+
+    var n = items.length;
+    var seg = Math.PI * 2 / n;
+    var winner = Math.floor(Math.random() * n);
+    var targetMod = winner * seg + seg / 2;
+    var startRot = rotation;
+    var TWO_PI = Math.PI * 2;
+    var delta = ((targetMod * -1 - startRot) % TWO_PI + TWO_PI) % TWO_PI;
+    delta += TWO_PI * (5 + Math.floor(Math.random() * 3));
+    var duration = 4000 + Math.random() * 700;
+    var t0 = performance.now();
+
+    function frame(now){
+      var p = Math.min(1, (now - t0) / duration);
+      var e = 1 - Math.pow(1 - p, 4);
+      rotation = startRot + delta * e;
+      draw();
+      if(p < 1){
+        requestAnimationFrame(frame);
+      }else{
+        rotation = (startRot + delta) % TWO_PI;
+        spinning = false;
+        highlightIndex = winner;
+        draw();
+        finish(winner);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function finish(index){
+    var name = (items[index] || '').trim() || '未命名';
+    resultEl.innerHTML = '<span class="hint">抽中了</span><span class="value">' + escapeHtml(name) + '</span>';
+    resultEl.className = 'result pop';
+    hub.textContent = '再抽';
+    hub.disabled = false;
+    hub.classList.remove('spinning');
+    addBtn.disabled = items.length >= MAX_ITEMS;
+    confetti();
+  }
+
+  function confetti(){
+    var colors = ['#7c6cff', '#ff5f9e', '#ffd166', '#4ade80', '#38bdf8', '#ffffff'];
+    var rect = wrap.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height / 2;
+    for(var i = 0; i < 34; i++){
+      var el = document.createElement('i');
+      el.className = 'confetti';
+      el.style.background = colors[i % colors.length];
+      el.style.left = cx + 'px';
+      el.style.top = cy + 'px';
+      document.body.appendChild(el);
+      var ang = Math.random() * Math.PI * 2;
+      var dist = 110 + Math.random() * 230;
+      var dx = Math.cos(ang) * dist;
+      var dy = Math.sin(ang) * dist + 170;
+      var rot = Math.random() * 720 - 360;
+      var anim = el.animate([
+        {transform: 'translate(-50%,-50%) rotate(0deg)', opacity: 1},
+        {transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg)', opacity: 0}
+      ], {
+        duration: 900 + Math.random() * 600,
+        easing: 'cubic-bezier(.18,.62,.35,1)'
+      });
+      anim.onfinish = (function(node){ return function(){ node.remove(); }; })(el);
+    }
+  }
+
+  /* ---------- 操作 ---------- */
+  hub.addEventListener('click', spin);
+
+  addBtn.addEventListener('click', function(){
+    if(spinning || items.length >= MAX_ITEMS) return;
+    items.push('');
+    saveItems();
+    renderList();
+    updateState();
+    draw();
+    var inputs = listEl.querySelectorAll('input');
+    var last = inputs[inputs.length - 1];
+    if(last){ last.focus(); }
+    listEl.scrollTop = listEl.scrollHeight;
+  });
+
+  shuffleBtn.addEventListener('click', function(){
+    if(spinning) return;
+    for(var i = items.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+    }
+    highlightIndex = -1;
+    saveItems();
+    renderList();
+    draw();
+  });
+
+  resetBtn.addEventListener('click', function(){
+    if(spinning) return;
+    items = DEFAULT_ITEMS.slice();
+    highlightIndex = -1;
+    rotation = 0;
+    saveItems();
+    renderList();
+    updateState();
+    draw();
+    if(items.length >= 2){
+      resultEl.className = 'result';
+      resultEl.innerHTML = '<span class="hint">点击按钮，开始抽取</span>';
+      hub.textContent = '开始';
+    }
+  });
+
+  /* ---------- 初始化 ---------- */
+  renderList();
+  updateState();
+  resize();
+
+  if(window.ResizeObserver){
+    new ResizeObserver(resize).observe(wrap);
+  }else{
+    window.addEventListener('resize', resize);
+  }
+})();
+</script>
 </body>
 </html>
